@@ -13,7 +13,6 @@
   var CDN = "https://cdn.jsdelivr.net/npm";
   var FFMPEG_JS = CDN + "/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js";
   var FFMPEG_WORKER = CDN + "/@ffmpeg/ffmpeg@0.12.15/dist/umd/814.ffmpeg.js";
-  var UTIL_JS = CDN + "/@ffmpeg/util@0.12.2/dist/umd/index.js";
   var CORE_JS = CDN + "/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js";
   var CORE_WASM = CDN + "/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm";
 
@@ -193,12 +192,23 @@
   function garantirFfmpeg() {
     if (ffmpeg) return Promise.resolve(ffmpeg);
     progresso(5, "Baixando o editor (só na 1ª vez, ~30 MB)...");
+    // toBlobURL próprio: o build UMD do @ffmpeg/util quebra no navegador
+    // (referencia exports/require e a global FFmpegUtil nunca nasce —
+    // era o erro "reading 'toBlobURL'"). Fetch + Blob resolve sem ele.
+    function toBlobURL(url, tipo) {
+      return fetch(url).then(function (r) {
+        if (!r.ok) throw new Error("falha ao baixar o editor (" + r.status + ")");
+        return r.blob();
+      }).then(function (blob) {
+        return URL.createObjectURL(new Blob([blob], { type: tipo }));
+      });
+    }
     var scripts = [];
     if (!window.FFmpegWASM) scripts.push(carregarScript(FFMPEG_JS));
-    if (!window.FFmpegUtil) scripts.push(carregarScript(UTIL_JS));
     return Promise.all(scripts).then(function () {
+      if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg)
+        throw new Error("motor do editor não carregou");
       var ff = new window.FFmpegWASM.FFmpeg();
-      var toBlobURL = window.FFmpegUtil.toBlobURL;
       ff.on("progress", function (ev) {
         if (editando && ev.progress > 0) {
           progresso(15 + ev.progress * 80,
