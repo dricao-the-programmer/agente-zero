@@ -192,15 +192,10 @@
   function garantirFfmpeg() {
     if (ffmpeg) return Promise.resolve(ffmpeg);
     progresso(5, "Baixando o editor (só na 1ª vez, ~30 MB)...");
-    // toBlobURL próprio: o build UMD do @ffmpeg/util quebra no navegador
-    // (referencia exports/require e a global FFmpegUtil nunca nasce —
-    // era o erro "reading 'toBlobURL'"). Fetch + Blob resolve sem ele.
-    function toBlobURL(url, tipo) {
+    function baixarTexto(url) {
       return fetch(url).then(function (r) {
         if (!r.ok) throw new Error("falha ao baixar o editor (" + r.status + ")");
-        return r.blob();
-      }).then(function (blob) {
-        return URL.createObjectURL(new Blob([blob], { type: tipo }));
+        return r.text();
       });
     }
     var scripts = [];
@@ -215,15 +210,34 @@
             "Editando... " + Math.round(ev.progress * 100) + "% (não fecha a tela)");
         }
       });
-      // Worker e core vêm de outro domínio: viram blob URL pra poder rodar.
-      return Promise.all([
-        toBlobURL(FFMPEG_WORKER, "text/javascript"),
-        toBlobURL(CORE_JS, "text/javascript"),
-        toBlobURL(CORE_WASM, "application/wasm")
-      ]).then(function (urls) {
-        progresso(10, "Ligando o editor...");
-        return ff.load({ classWorkerURL: urls[0], coreURL: urls[1], wasmURL: urls[2] });
-      }).then(function () {
+      // Por que montar o worker na mão? A classe FFmpeg cria o worker como
+      // type:"module" quando recebe classWorkerURL, e worker module NÃO tem
+      // importScripts — era assim que o worker tentava importar o core:
+      // importScripts(blob) estourava e o plano B dele (import dinâmico que
+      // o webpack trocou por um stub) respondia "Cannot find module
+      // 'blob:...'". Sem classWorkerURL, ele criaria o worker direto da CDN
+      // (outro domínio) e o navegador barra.
+      // Saída: baixar o core + o worker da CDN (ela manda CORS liberado) e
+      // juntar os dois num blob só, com importScripts virando no-op (o core
+      // já vai embutido) e createFFmpegCore exposto em self, que é onde o
+      // worker procura. O .wasm fica como URL direta da CDN: o core baixa
+      // com fetch e a CDN manda access-control-allow-origin: *.
+      return Promise.all([baixarTexto(CORE_JS), baixarTexto(FFMPEG_WORKER)])
+        .then(function (textos) {
+          var codigoWorker =
+            "self.importScripts = function () {};\n" +
+            textos[0] + "\n;\n" +
+            "self.createFFmpegCore = createFFmpegCore;\n" +
+            textos[1] + "\n";
+          var workerURL = URL.createObjectURL(
+            new Blob([codigoWorker], { type: "text/javascript" }));
+          progresso(10, "Ligando o editor...");
+          return ff.load({
+            classWorkerURL: workerURL,
+            coreURL: CORE_JS,
+            wasmURL: CORE_WASM
+          });
+        }).then(function () {
         ffmpeg = ff; // só guarda DEPOIS que ligou: se falhar, tenta de novo
         return ffmpeg;
       });
