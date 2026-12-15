@@ -7,8 +7,15 @@
   var $ = function (id) { return document.getElementById(id); };
   if (!$("tela-editor")) return;
 
-  var FFMPEG_JS = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.0/dist/ffmpeg.min.js";
-  var FFMPEG_CORE = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js";
+  // Motor 0.12 SINGLE-THREAD (@ffmpeg/core, sem SharedArrayBuffer):
+  // o GitHub Pages não manda COOP/COEP, então o core antigo (0.11,
+  // multi-thread) nunca carregava aqui — era o erro "is not ready".
+  var CDN = "https://cdn.jsdelivr.net/npm";
+  var FFMPEG_JS = CDN + "/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js";
+  var FFMPEG_WORKER = CDN + "/@ffmpeg/ffmpeg@0.12.15/dist/umd/814.ffmpeg.js";
+  var UTIL_JS = CDN + "/@ffmpeg/util@0.12.2/dist/umd/index.js";
+  var CORE_JS = CDN + "/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.js";
+  var CORE_WASM = CDN + "/@ffmpeg/core@0.12.10/dist/umd/ffmpeg-core.wasm";
 
   var arquivo = null;      // File escolhido
   var duracao = 0;         // segundos do vídeo original
@@ -186,19 +193,36 @@
   function garantirFfmpeg() {
     if (ffmpeg) return Promise.resolve(ffmpeg);
     progresso(5, "Baixando o editor (só na 1ª vez, ~30 MB)...");
-    var pronto = window.FFmpeg ? Promise.resolve() : carregarScript(FFMPEG_JS);
-    return pronto.then(function () {
-      ffmpeg = window.FFmpeg.createFFmpeg({
-        corePath: FFMPEG_CORE,
-        log: false,
-        progress: function (p) {
-          if (editando && p.ratio > 0) {
-            progresso(15 + p.ratio * 80, "Editando... " + Math.round(p.ratio * 100) + "% (não fecha a tela)");
-          }
+    var scripts = [];
+    if (!window.FFmpegWASM) scripts.push(carregarScript(FFMPEG_JS));
+    if (!window.FFmpegUtil) scripts.push(carregarScript(UTIL_JS));
+    return Promise.all(scripts).then(function () {
+      var ff = new window.FFmpegWASM.FFmpeg();
+      var toBlobURL = window.FFmpegUtil.toBlobURL;
+      ff.on("progress", function (ev) {
+        if (editando && ev.progress > 0) {
+          progresso(15 + ev.progress * 80,
+            "Editando... " + Math.round(ev.progress * 100) + "% (não fecha a tela)");
         }
       });
-      return ffmpeg.load();
-    }).then(function () { return ffmpeg; });
+      // Worker e core vêm de outro domínio: viram blob URL pra poder rodar.
+      return Promise.all([
+        toBlobURL(FFMPEG_WORKER, "text/javascript"),
+        toBlobURL(CORE_JS, "text/javascript"),
+        toBlobURL(CORE_WASM, "application/wasm")
+      ]).then(function (urls) {
+        progresso(10, "Ligando o editor...");
+        return ff.load({ classWorkerURL: urls[0], coreURL: urls[1], wasmURL: urls[2] });
+      }).then(function () {
+        ffmpeg = ff; // só guarda DEPOIS que ligou: se falhar, tenta de novo
+        return ffmpeg;
+      });
+    }).catch(function (erro) {
+      ffmpeg = null;
+      throw new Error("não consegui baixar/ligar o editor (" +
+        (erro && erro.message ? erro.message : erro) +
+        "). Confere a internet/Wi-Fi e aperta Editar de novo.");
+    });
   }
 
   // ---------- Editar ----------
@@ -222,7 +246,7 @@
     garantirFfmpeg().then(function (ff) {
       progresso(12, "Preparando o vídeo...");
       return arquivo.arrayBuffer().then(function (buf) {
-        ff.FS("writeFile", "entrada.mp4", new Uint8Array(buf));
+        var escrita = ff.writeFile("entrada.mp4", new Uint8Array(buf));
         var entradas = ["-ss", String(ini), "-t", String(corte), "-i", "entrada.mp4"];
         var filtros, mapa = "[v]";
         if (estilo === "espelho") {
@@ -235,11 +259,11 @@
         } else { // original: só corta, mantém o formato (máx. 720 de largura)
           filtros = "[0:v]scale='min(720,iw)':-2,setsar=1[base]";
         }
-        var promessas = [];
+        var promessas = [escrita];
         var atual = "[base]", n = 0;
         if (gancho) {
           promessas.push(textoPng(gancho, "topo").then(function (png) {
-            ff.FS("writeFile", "gancho.png", png);
+            return ff.writeFile("gancho.png", png);
           }));
           entradas.push("-loop", "1", "-t", String(Math.min(3.5, corte)), "-i", "gancho.png");
           n++;
@@ -249,7 +273,7 @@
         }
         if (cta && corte > 4) {
           promessas.push(textoPng(cta, "baixo").then(function (png) {
-            ff.FS("writeFile", "cta.png", png);
+            return ff.writeFile("cta.png", png);
           }));
           entradas.push("-loop", "1", "-t", String(corte), "-i", "cta.png");
           n++;
@@ -268,11 +292,13 @@
             "-c:a", "aac", "-b:a", "128k",
             "-movflags", "+faststart", "-shortest", "saida.mp4"
           ]);
-          return ff.run.apply(ff, args);
+          return ff.exec(args).then(function (codigo) {
+            if (codigo !== 0) throw new Error("o editor não conseguiu montar esse vídeo (código " + codigo + ")");
+          });
         }).then(function () {
-          var dados = ff.FS("readFile", "saida.mp4");
+          return ff.readFile("saida.mp4").then(function (dados) {
           ["entrada.mp4", "saida.mp4", "gancho.png", "cta.png"].forEach(function (f) {
-            try { ff.FS("unlink", f); } catch (e) { /* arquivo pode não existir */ }
+            ff.deleteFile(f).catch(function () { /* arquivo pode não existir */ });
           });
           var blob = new Blob([dados.buffer], { type: "video/mp4" });
           videoPronto = blob;
@@ -289,6 +315,7 @@
           $("edCompartilhar").addEventListener("click", compartilhar);
           falar("Corte pronto! Compartilha nas redes ou baixa aí.");
           toast("Vídeo editado 🎬");
+          });
         });
       });
     }).catch(function (erro) {
