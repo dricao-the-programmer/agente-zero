@@ -50,7 +50,8 @@ button:active{transform:scale(.98)}
 #toast.mostra{opacity:1;transform:translate(-50%,0)}
 code{background:#101222;padding:2px 5px;border-radius:6px}
 .dicas-editor{margin:.3rem 0 0;padding-left:1.1rem;line-height:1.55}
-.baixar{display:block;text-align:center;text-decoration:none;margin-top:.6rem}
+.baixar{display:block;text-align:center;text-decoration:none;margin-top:.6rem;border:1px solid var(--borda);background:var(--card2);color:var(--texto);border-radius:12px;font-weight:650}
+.compartilhar{margin:.6rem 0 0}
 button:disabled{opacity:.55}
 .mic{background:#2a2f4d;border-color:var(--acento);color:var(--texto)}
 .mic.ouvindo{background:var(--acento2);color:#fff;border-color:var(--acento2);animation:pulso 1s infinite}

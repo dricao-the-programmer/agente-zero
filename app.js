@@ -5,18 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var PADROES = {
-    dricao: {
-      perfil: { canal: "Dricão e os Crias", arroba: "@game_jogosofc", assunto: "GTA e FIFA", cupom: "DRICAO10" },
-      grade: [], ideias: [], salvos: [], checklist: {},
-      metas: [
-        { nome: "YouTube (inscritos)", atual: 520, objetivo: 1000 },
-        { nome: "Twitch (seguidores)", atual: 562, objetivo: 1000 },
-        { nome: "Kwai (seguidores)", atual: 962, objetivo: 1000 },
-        { nome: "Facebook Página (seguidores)", atual: 0, objetivo: 500 },
-        { nome: "Instagram (seguidores)", atual: 280, objetivo: 500 }
-      ]
-    },
-    gisele: {
+    meucanal: {
       perfil: { canal: "", arroba: "", assunto: "", cupom: "" },
       grade: [], ideias: [], salvos: [], checklist: {}, metas: []
     }
@@ -33,8 +22,8 @@
     "Água do lado e celular no silencioso"
   ];
 
-  var perfilAtual = localStorage.getItem("zero:perfilAtual") || "gisele";
-  if (!PADROES[perfilAtual]) perfilAtual = "gisele";
+  var perfilAtual = localStorage.getItem("zero:perfilAtual") || "meucanal";
+  if (!PADROES[perfilAtual]) perfilAtual = "meucanal";
   var estado = carregar(perfilAtual);
 
   function chave(p) { return "zero:" + p; }
@@ -94,7 +83,7 @@
     $("pArroba").value = estado.perfil.arroba || "";
     $("pAssunto").value = estado.perfil.assunto || "";
     $("pCupom").value = estado.perfil.cupom || "";
-    var nome = estado.perfil.canal || (perfilAtual === "gisele" ? "criadora Gisele" : "Dricão");
+    var nome = estado.perfil.canal || "criador";
     falar("E aí, " + nome + "! Sem IA, sem token. Eu monto, tu aprova.");
   }
   document.querySelectorAll(".perfil-btn").forEach(function (b) {
@@ -103,7 +92,7 @@
       localStorage.setItem("zero:perfilAtual", perfilAtual);
       estado = carregar(perfilAtual);
       desenharTudo();
-      toast(perfilAtual === "gisele" ? "Perfil da Gisele 💛" : "Perfil do Dricão 🔥");
+      toast(perfilAtual === "meucanal" ? "Meu canal 🔥" : "Meu canal 🔥");
     });
   });
   $("salvarPerfil").addEventListener("click", function () {
@@ -144,6 +133,12 @@
     var tema = $("tema").value.trim();
     if (!tema) { toast("Escreve o tema primeiro 😉"); return; }
     var r = gerar(tema, $("resumo").value);
+    // Guarda a última criação pro editor acompanhar o vídeo no compartilhar.
+    try {
+      localStorage.setItem("zero:ultimaCriacao", JSON.stringify({
+        titulo: r.titulos[0], legenda: r.legenda
+      }));
+    } catch (e) { /* sem armazenamento: o editor usa gancho/chamada */ }
     var html = r.titulos.map(function (t, i) {
       return '<div class="resultado"><small>Título ' + (i + 1) + '</small>\n' + esc(t) +
         '\n<button data-copiar="' + esc(t) + '">Copiar título</button></div>';

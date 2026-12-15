@@ -14,6 +14,7 @@
   var duracao = 0;         // segundos do vídeo original
   var ffmpeg = null;       // instância do ffmpeg.wasm
   var editando = false;
+  var videoPronto = null;  // Blob do corte editado (pra baixar/compartilhar)
 
   function toast(msg) {
     var t = $("toast"); t.textContent = msg; t.classList.add("mostra");
@@ -29,10 +30,62 @@
     $("edProgresso").style.width = Math.min(100, Math.max(0, pct)) + "%";
     if (texto) $("edStatus").textContent = texto;
   }
+  function esc(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  // Título + legenda que acompanham o vídeo no compartilhar: usa a última
+  // criação da tela Título+legenda; sem ela, monta do gancho + chamada.
+  function textoCompartilhar(gancho, cta) {
+    try {
+      var c = JSON.parse(localStorage.getItem("zero:ultimaCriacao") || "null");
+      if (c && (c.titulo || c.legenda)) {
+        return { titulo: c.titulo || gancho || "Vídeo do Agente Zero",
+                 texto: [c.titulo, c.legenda].filter(Boolean).join("\n\n") };
+      }
+    } catch (e) { /* segue pro plano B */ }
+    var partes = [gancho, cta].filter(Boolean);
+    return { titulo: gancho || "Vídeo do Agente Zero", texto: partes.join("\n") };
+  }
+  // Compartilhar pelas redes do aparelho (Web Share API): abre a folha de
+  // compartilhamento do celular (YouTube, Instagram, WhatsApp...). Sem
+  // vincular conta, sem senha — quem posta é a pessoa, na tela do app dela.
+  function compartilhar() {
+    var aviso = $("edCompartilharAviso");
+    if (!videoPronto) { toast("Edita um vídeo primeiro 🎬"); return; }
+    var arquivoVideo = new File([videoPronto], "zero-corte.mp4", { type: "video/mp4" });
+    var legenda = ($("edLegendaCompartilhar") || {}).value || "";
+    var titulo = legenda.split("\n")[0].trim() || "Vídeo do Agente Zero";
+    var comTexto = { title: titulo, text: legenda, files: [arquivoVideo] };
+    var soArquivo = { files: [arquivoVideo] };
+    function semSuporte() {
+      if (aviso) aviso.textContent =
+        "⚠️ Este navegador não compartilha arquivo direto. Baixa o vídeo e posta pelo app da rede — a legenda tá aqui em cima pra copiar.";
+      toast("Sem compartilhar aqui: baixa o vídeo ⬇️");
+    }
+    if (!navigator.share || !navigator.canShare) { semSuporte(); return; }
+    // Alguns aparelhos aceitam arquivo mas não arquivo+texto juntos:
+    // tenta completo, depois só o arquivo.
+    var dados = navigator.canShare(comTexto) ? comTexto
+      : (navigator.canShare(soArquivo) ? soArquivo : null);
+    if (!dados) { semSuporte(); return; }
+    navigator.share(dados).then(function () {
+      if (aviso) aviso.textContent = "📤 Folha de compartilhamento aberta: escolhe a rede e confirma lá. O Zero nunca posta sozinho (regra 6).";
+    }).catch(function (erro) {
+      if (erro && erro.name === "AbortError") return; // pessoa desistiu: tudo bem
+      if (dados === comTexto && navigator.canShare(soArquivo)) {
+        navigator.share(soArquivo).catch(function (e2) {
+          if (!e2 || e2.name !== "AbortError") semSuporte();
+        });
+      } else semSuporte();
+    });
+  }
 
   // ---------- Escolha do vídeo ----------
   $("edArquivo").addEventListener("change", function (ev) {
     arquivo = ev.target.files[0] || null;
+    videoPronto = null;
     $("edResultado").innerHTML = "";
     if (!arquivo) return;
     var url = URL.createObjectURL(arquivo);
@@ -222,13 +275,19 @@
             try { ff.FS("unlink", f); } catch (e) { /* arquivo pode não existir */ }
           });
           var blob = new Blob([dados.buffer], { type: "video/mp4" });
+          videoPronto = blob;
           var url = URL.createObjectURL(blob);
+          var acompanha = textoCompartilhar(gancho, cta);
           progresso(100, "Pronto! 🎉 " + (blob.size / 1048576).toFixed(1) + " MB");
           $("edResultado").innerHTML =
             '<video src="' + url + '" controls playsinline style="width:100%;border-radius:14px"></video>' +
-            '<a class="primario grande baixar" href="' + url + '" download="zero-corte.mp4">⬇️ Baixar vídeo pronto</a>' +
-            '<p class="dica">Confere antes de postar — o Zero nunca posta sozinho (regra 6).</p>';
-          falar("Corte pronto! Confere e baixa aí.");
+            '<label>Título + legenda que acompanham o vídeo<textarea id="edLegendaCompartilhar" rows="5">' +
+              esc(acompanha.texto) + '</textarea></label>' +
+            '<button type="button" id="edCompartilhar" class="primario grande compartilhar">📤 Compartilhar nas redes</button>' +
+            '<a class="grande baixar" href="' + url + '" download="zero-corte.mp4">⬇️ Baixar vídeo pronto</a>' +
+            '<p class="dica" id="edCompartilharAviso">Compartilhar abre as redes do teu aparelho (YouTube, Instagram, WhatsApp...) com o vídeo junto — sem vincular conta nem senha. Alguns apps ignoram a legenda: se acontecer, copia daqui e cola lá. Confere antes de postar — o Zero nunca posta sozinho (regra 6).</p>';
+          $("edCompartilhar").addEventListener("click", compartilhar);
+          falar("Corte pronto! Compartilha nas redes ou baixa aí.");
           toast("Vídeo editado 🎬");
         });
       });
