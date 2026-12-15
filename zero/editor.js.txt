@@ -1,0 +1,244 @@
+// Agente Zero — EDITOR DE VÍDEO (sem IA, sem servidor, sem custo).
+// O vídeo nunca sai do aparelho: o processamento é no navegador, com
+// ffmpeg.wasm carregado da CDN só quando a pessoa aperta "Editar"
+// (carregamento preguiçoso — quem não usa o editor não baixa nada).
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  if (!$("tela-editor")) return;
+
+  var FFMPEG_JS = "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.0/dist/ffmpeg.min.js";
+  var FFMPEG_CORE = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js";
+
+  var arquivo = null;      // File escolhido
+  var duracao = 0;         // segundos do vídeo original
+  var ffmpeg = null;       // instância do ffmpeg.wasm
+  var editando = false;
+
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("mostra");
+    setTimeout(function () { t.classList.remove("mostra"); }, 3200);
+  }
+  function falar(msg) { $("fala").textContent = msg; }
+  function fmt(s) {
+    s = Math.max(0, Math.round(s || 0));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+  function progresso(pct, texto) {
+    $("edProgressoWrap").hidden = false;
+    $("edProgresso").style.width = Math.min(100, Math.max(0, pct)) + "%";
+    if (texto) $("edStatus").textContent = texto;
+  }
+
+  // ---------- Escolha do vídeo ----------
+  $("edArquivo").addEventListener("change", function (ev) {
+    arquivo = ev.target.files[0] || null;
+    $("edResultado").innerHTML = "";
+    if (!arquivo) return;
+    var url = URL.createObjectURL(arquivo);
+    var video = $("edPreview");
+    video.src = url; video.hidden = false;
+    video.onloadedmetadata = function () {
+      duracao = video.duration || 0;
+      $("edInicio").value = 0;
+      $("edFim").value = Math.round(Math.min(duracao, 45));
+      $("edInfo").textContent =
+        arquivo.name + " · " + fmt(duracao) + " · " +
+        (arquivo.size / 1048576).toFixed(1) + " MB · " +
+        video.videoWidth + "×" + video.videoHeight;
+      atualizarDicas();
+      falar("Vídeo na mão! Escolhe o trecho e o estilo que eu corto.");
+    };
+    // Chamada final já vem com o canal/@ do perfil ativo, se houver.
+    try {
+      var perfilAtual = localStorage.getItem("zero:perfilAtual") || "gisele";
+      var dados = JSON.parse(localStorage.getItem("zero:" + perfilAtual) || "{}");
+      var canal = (dados.perfil && (dados.perfil.arroba || dados.perfil.canal)) || "";
+      if (canal && !$("edCta").value) $("edCta").value = "Segue " + canal + "!";
+    } catch (e) { /* sem perfil salvo: segue vazio */ }
+  });
+
+  // ---------- Dicas do Zé (regras, sem IA) ----------
+  function atualizarDicas() {
+    var ini = Number($("edInicio").value) || 0;
+    var fim = Number($("edFim").value) || 0;
+    var corte = fim - ini;
+    var dicas = [];
+    if (corte > 60) dicas.push("⚠️ Corte de " + fmt(corte) + " é longo: Short bom tem 15–45s. Encurta sem dó.");
+    else if (corte > 0 && corte < 8) dicas.push("⚠️ Corte curtinho demais (" + fmt(corte) + "): mira pelo menos 15s pra fisgar.");
+    else if (corte > 0) dicas.push("✅ Corte de " + fmt(corte) + ": tamanho bom pra Short/Reels.");
+    if (!$("edGancho").value.trim()) dicas.push("🎣 Sem gancho o povo passa direto: escreve a frase mais forte do vídeo.");
+    else dicas.push("🎣 Gancho nos primeiros 3s: é ele que segura o dedo do povo.");
+    if (!$("edCta").value.trim()) dicas.push("📣 Sem chamada final ninguém segue: bota teu @ no fim.");
+    if (arquivo && arquivo.size > 200 * 1048576) dicas.push("🐘 Vídeo pesado (" + (arquivo.size / 1048576).toFixed(0) + " MB): pode demorar ou travar no celular. Prefere trecho curto.");
+    $("edDicas").innerHTML = dicas.map(function (d) { return "<li>" + d + "</li>"; }).join("");
+  }
+  ["edInicio", "edFim", "edGancho", "edCta"].forEach(function (id) {
+    $(id).addEventListener("input", atualizarDicas);
+  });
+  atualizarDicas();
+
+  // ---------- Texto como imagem (canvas) ----------
+  // Evita depender de fonte dentro do ffmpeg: o Zé desenha o texto
+  // num PNG transparente 720×1280 e o ffmpeg só sobrepõe.
+  function textoPng(texto, posicao) {
+    return new Promise(function (resolve) {
+      var c = document.createElement("canvas");
+      c.width = 720; c.height = 1280;
+      var ctx = c.getContext("2d");
+      var fonte = 54;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      function linhas() {
+        ctx.font = "900 " + fonte + "px system-ui, sans-serif";
+        var palavras = texto.toUpperCase().split(/\s+/), ls = [], atual = "";
+        palavras.forEach(function (p) {
+          var teste = atual ? atual + " " + p : p;
+          if (ctx.measureText(teste).width > 640 && atual) { ls.push(atual); atual = p; }
+          else atual = teste;
+        });
+        if (atual) ls.push(atual);
+        return ls;
+      }
+      var ls = linhas();
+      while (ls.length > 4 && fonte > 30) { fonte -= 6; ls = linhas(); }
+      var altura = ls.length * (fonte + 14) + 36;
+      var y = posicao === "topo" ? 90 : 1280 - 90 - altura;
+      ctx.fillStyle = "rgba(10,10,18,0.72)";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(24, y, 672, altura, 28); else ctx.rect(24, y, 672, altura);
+      ctx.fill();
+      ctx.font = "900 " + fonte + "px system-ui, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.lineWidth = 6;
+      ls.forEach(function (linha, i) {
+        var ly = y + 18 + (fonte + 14) * i + fonte / 2;
+        ctx.strokeText(linha, 360, ly);
+        ctx.fillText(linha, 360, ly);
+      });
+      c.toBlob(function (blob) {
+        blob.arrayBuffer().then(function (buf) { resolve(new Uint8Array(buf)); });
+      }, "image/png");
+    });
+  }
+
+  // ---------- ffmpeg.wasm (preguiçoso) ----------
+  function carregarScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = src; s.onload = resolve;
+      s.onerror = function () { reject(new Error("sem internet pra baixar o editor")); };
+      document.head.appendChild(s);
+    });
+  }
+  function garantirFfmpeg() {
+    if (ffmpeg) return Promise.resolve(ffmpeg);
+    progresso(5, "Baixando o editor (só na 1ª vez, ~30 MB)...");
+    var pronto = window.FFmpeg ? Promise.resolve() : carregarScript(FFMPEG_JS);
+    return pronto.then(function () {
+      ffmpeg = window.FFmpeg.createFFmpeg({
+        corePath: FFMPEG_CORE,
+        log: false,
+        progress: function (p) {
+          if (editando && p.ratio > 0) {
+            progresso(15 + p.ratio * 80, "Editando... " + Math.round(p.ratio * 100) + "% (não fecha a tela)");
+          }
+        }
+      });
+      return ffmpeg.load();
+    }).then(function () { return ffmpeg; });
+  }
+
+  // ---------- Editar ----------
+  $("edEditar").addEventListener("click", function () {
+    if (editando) return;
+    if (!arquivo) { toast("Escolhe um vídeo primeiro 🎬"); return; }
+    var ini = Math.max(0, Number($("edInicio").value) || 0);
+    var fim = Number($("edFim").value) || 0;
+    if (fim <= ini) { toast("O fim tem que ser depois do início 😉"); return; }
+    if (duracao && ini >= duracao) { toast("Início além do fim do vídeo 😬"); return; }
+    var corte = fim - ini;
+    var estilo = $("edEstilo").value;
+    var gancho = $("edGancho").value.trim();
+    var cta = $("edCta").value.trim();
+
+    editando = true;
+    $("edEditar").disabled = true;
+    $("edResultado").innerHTML = "";
+    falar("Editando no teu aparelho mesmo. Segura aí...");
+
+    garantirFfmpeg().then(function (ff) {
+      progresso(12, "Preparando o vídeo...");
+      return arquivo.arrayBuffer().then(function (buf) {
+        ff.FS("writeFile", "entrada.mp4", new Uint8Array(buf));
+        var entradas = ["-ss", String(ini), "-t", String(corte), "-i", "entrada.mp4"];
+        var filtros, mapa = "[v]";
+        if (estilo === "espelho") {
+          // Fundo desfocado/espelho + vídeo inteiro na frente (formato do canal).
+          filtros = "[0:v]split=2[bg][fg];" +
+            "[bg]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=24:4[bg2];" +
+            "[fg]scale=720:-2[fg2];[bg2][fg2]overlay=(W-w)/2:(H-h)/2,setsar=1[base]";
+        } else if (estilo === "preenchido") {
+          filtros = "[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1[base]";
+        } else { // original: só corta, mantém o formato (máx. 720 de largura)
+          filtros = "[0:v]scale='min(720,iw)':-2,setsar=1[base]";
+        }
+        var promessas = [];
+        var atual = "[base]", n = 0;
+        if (gancho) {
+          promessas.push(textoPng(gancho, "topo").then(function (png) {
+            ff.FS("writeFile", "gancho.png", png);
+          }));
+          entradas.push("-loop", "1", "-t", String(Math.min(3.5, corte)), "-i", "gancho.png");
+          n++;
+          filtros += ";" + atual + "[" + n + ":v]overlay=0:0:enable='between(t,0," +
+            Math.min(3.5, corte) + ")'[v" + n + "]";
+          atual = "[v" + n + "]";
+        }
+        if (cta && corte > 4) {
+          promessas.push(textoPng(cta, "baixo").then(function (png) {
+            ff.FS("writeFile", "cta.png", png);
+          }));
+          entradas.push("-loop", "1", "-t", String(corte), "-i", "cta.png");
+          n++;
+          filtros += ";" + atual + "[" + n + ":v]overlay=0:0:enable='gte(t," +
+            Math.max(0, corte - 3) + ")'[v" + n + "]";
+          atual = "[v" + n + "]";
+        }
+        mapa = atual;
+        return Promise.all(promessas).then(function () {
+          progresso(15, "Editando... 0% (não fecha a tela)");
+          var args = entradas.concat([
+            "-filter_complex", filtros,
+            "-map", mapa, "-map", "0:a?",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+            "-pix_fmt", "yuv420p", "-r", "30",
+            "-c:a", "aac", "-b:a", "128k",
+            "-movflags", "+faststart", "-shortest", "saida.mp4"
+          ]);
+          return ff.run.apply(ff, args);
+        }).then(function () {
+          var dados = ff.FS("readFile", "saida.mp4");
+          ["entrada.mp4", "saida.mp4", "gancho.png", "cta.png"].forEach(function (f) {
+            try { ff.FS("unlink", f); } catch (e) { /* arquivo pode não existir */ }
+          });
+          var blob = new Blob([dados.buffer], { type: "video/mp4" });
+          var url = URL.createObjectURL(blob);
+          progresso(100, "Pronto! 🎉 " + (blob.size / 1048576).toFixed(1) + " MB");
+          $("edResultado").innerHTML =
+            '<video src="' + url + '" controls playsinline style="width:100%;border-radius:14px"></video>' +
+            '<a class="primario grande baixar" href="' + url + '" download="zero-corte.mp4">⬇️ Baixar vídeo pronto</a>' +
+            '<p class="dica">Confere antes de postar — o Zero nunca posta sozinho (regra 6).</p>';
+          falar("Corte pronto! Confere e baixa aí.");
+          toast("Vídeo editado 🎬");
+        });
+      });
+    }).catch(function (erro) {
+      progresso(0, "Deu ruim 😬 " + (erro && erro.message ? erro.message : erro) +
+        ". Tenta um trecho mais curto ou vídeo menor.");
+      falar("Travou aqui. Trecho mais curto costuma resolver.");
+    }).then(function () {
+      editando = false;
+      $("edEditar").disabled = false;
+    });
+  });
+})();

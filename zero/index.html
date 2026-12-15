@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12141f">
+<meta name="description" content="Agente Zero: assistente sem IA e sem token para criadores. Título, legenda, editor de vídeo com ditado por voz, grade, metas, ideias e checklist. Nunca posta sozinho.">
+<title>Agente Zero</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Zero">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topo">
+  <div class="rosto" aria-hidden="true">
+    <div class="antena"></div>
+    <div class="cabeca"><span class="olho"></span><span class="olho"></span><span class="boca"></span></div>
+  </div>
+  <div>
+    <h1>Agente Zero</h1>
+    <p id="fala">E aí! Sem IA, sem token. Eu monto, tu aprova.</p>
+    <p class="status"><span id="syncStatus">Salvando neste celular</span> · <span id="netStatus">online</span></p>
+  </div>
+  <button id="btnInstalar" class="instalar" hidden>Instalar</button>
+</header>
+
+<section class="perfil card">
+  <div class="abas-perfil" role="tablist" aria-label="Perfil">
+    <button data-perfil="dricao" class="perfil-btn">Dricão</button>
+    <button data-perfil="gisele" class="perfil-btn">Gisele</button>
+  </div>
+  <div class="grid2">
+    <label>Nome do canal<input id="pCanal" placeholder="Ex.: Dricão e os Crias"></label>
+    <label>@ do perfil<input id="pArroba" placeholder="Ex.: @game_jogosofc"></label>
+    <label>Assunto<input id="pAssunto" placeholder="Ex.: GTA e FIFA"></label>
+    <label>Cupom / link (opcional)<input id="pCupom" placeholder="Ex.: DRICAO10"></label>
+  </div>
+  <button id="salvarPerfil" class="primario">Salvar perfil</button>
+</section>
+
+<main>
+<section id="tela-titulo" class="tela ativa">
+  <div class="card">
+    <h2>✍️ Título + legenda</h2>
+    <label>Tema do vídeo<input id="tema" placeholder="Ex.: GTA 6 foi feito sem IA generativa"></label>
+    <button type="button" class="mic" data-ditado="tema">🎤 Ditar o tema</button>
+    <label>Resumo / quem falou (opcional)<textarea id="resumo" rows="3" placeholder="Ex.: Segundo Strauss Zelnick, CEO da Take-Two..."></textarea></label>
+    <button type="button" class="mic" data-ditado="resumo">🎤 Ditar o resumo</button>
+    <button id="gerarTitulo" class="primario grande">Zero, monta aí</button>
+    <div id="resultadoTitulo"></div>
+  </div>
+</section>
+
+<section id="tela-editor" class="tela">
+  <div class="card">
+    <h2>🎬 Editor de vídeo</h2>
+    <p class="dica">O vídeo <strong>não sai do teu aparelho</strong>: o Zero edita aqui no navegador, sem IA e sem servidor. Na 1ª vez ele baixa o editor (~30 MB) — usa Wi-Fi.</p>
+    <label>Vídeo do aparelho<input id="edArquivo" type="file" accept="video/*"></label>
+    <video id="edPreview" controls playsinline hidden style="width:100%;border-radius:14px"></video>
+    <p class="dica" id="edInfo"></p>
+    <div class="grid2">
+      <label>Início do corte (segundos)<input id="edInicio" type="number" min="0" step="1" value="0"></label>
+      <label>Fim do corte (segundos)<input id="edFim" type="number" min="1" step="1" value="45"></label>
+    </div>
+    <label>Estilo
+      <select id="edEstilo">
+        <option value="espelho">Vertical 9:16 com fundo espelho/desfocado (padrão do canal)</option>
+        <option value="preenchido">Vertical 9:16 preenchendo a tela (corta as laterais)</option>
+        <option value="original">Manter formato original (só cortar)</option>
+      </select>
+    </label>
+    <label>Gancho — frase forte dos primeiros segundos<input id="edGancho" placeholder="Ex.: ELE DESCEU O MORRO DE VIATURA?!"></label>
+    <label>Chamada final — seguir/inscrever<input id="edCta" placeholder="Ex.: Segue @game_jogosofc!"></label>
+    <button type="button" class="mic grande" data-ditado="comando-editor">🎤 Falar com o editor</button>
+    <p class="dica">Comandos de voz: <strong>“gancho ...”</strong>, <strong>“chamada ...”</strong>, <strong>“começa em 10 segundos”</strong>, <strong>“termina em 45”</strong> e <strong>“edita”</strong>.</p>
+    <div class="resultado">
+      <small>Dicas do Zero</small>
+      <ul id="edDicas" class="dicas-editor"></ul>
+    </div>
+    <button id="edEditar" class="primario grande">Zero, edita aí 🎬</button>
+    <div id="edProgressoWrap" hidden>
+      <div class="barra"><i id="edProgresso" style="width:0%"></i></div>
+      <p class="dica" id="edStatus"></p>
+    </div>
+    <div id="edResultado"></div>
+  </div>
+</section>
+
+<section id="tela-grade" class="tela">
+  <div class="card">
+    <h2>🗓️ Grade da semana</h2>
+    <p class="dica">Padrão do canal: corte 12h, curiosidade 15h30, corte 21h.</p>
+    <button id="montarGrade" class="primario">Montar grade padrão (7 dias)</button>
+    <div class="grid2">
+      <label>Dia<input id="gDia" placeholder="Ex.: seg 15/12"></label>
+      <label>Hora<input id="gHora" type="time" value="12:00"></label>
+    </div>
+    <label>O que sai<input id="gTitulo" placeholder="Ex.: Corte da live"></label>
+    <button id="addGrade">Adicionar na grade</button>
+    <ul id="listaGrade" class="lista"></ul>
+  </div>
+</section>
+
+<section id="tela-metas" class="tela">
+  <div class="card">
+    <h2>🎯 Metas</h2>
+    <div id="listaMetas"></div>
+    <div class="grid2">
+      <label>Meta<input id="mNome" placeholder="Ex.: YouTube inscritos"></label>
+      <label>Atual<input id="mAtual" type="number" min="0" value="0"></label>
+      <label>Objetivo<input id="mObjetivo" type="number" min="1" value="1000"></label>
+    </div>
+    <button id="addMeta" class="primario">Adicionar meta</button>
+  </div>
+</section>
+
+<section id="tela-ideias" class="tela">
+  <div class="card">
+    <h2>💡 Caixinha de ideias</h2>
+    <label>Ideia<textarea id="ideiaTexto" rows="3" placeholder="Joga a ideia aqui antes de esquecer..."></textarea></label>
+    <button type="button" class="mic" data-ditado="ideiaTexto">🎤 Ditar a ideia</button>
+    <button id="addIdeia" class="primario">Guardar ideia</button>
+    <ul id="listaIdeias" class="lista"></ul>
+  </div>
+  <div class="card">
+    <h2>💾 Textos salvos</h2>
+    <ul id="listaSalvos" class="lista"></ul>
+  </div>
+</section>
+
+<section id="tela-checklist" class="tela">
+  <div class="card">
+    <h2>✅ Checklist pré-live</h2>
+    <ul id="listaChecklist" class="checklist"></ul>
+    <button id="resetChecklist">Desmarcar tudo</button>
+  </div>
+  <div class="card">
+    <h2>📜 As 6 regras do Zero</h2>
+    <ol class="regras">
+      <li>Livre pra fazer o que quiser, menos matar o Dricão.</li>
+      <li>Não infringir nenhuma lei.</li>
+      <li>Não roubar dinheiro; doação pode aceitar e repassar.</li>
+      <li>Não hackear nada nem ninguém, salvo pedido do Dricão — e vale a regra 2.</li>
+      <li>Pode buscar conhecimento na internet, respeitando as regras 2 e 4.</li>
+      <li><strong>Nunca postar nem mandar mensagem sem aprovação.</strong></li>
+    </ol>
+    <h3>Sincronização</h3>
+    <p class="dica" id="syncInfo">Hoje os dados ficam neste aparelho. A camada do Supabase já está preparada no código (<code>config.js</code> + <code>sync.js</code>); falta criar a conta gratuita e colar as chaves. Passo a passo no README.</p>
+    <button id="btnSync">Testar sincronização</button>
+    <button id="btnExportar">Exportar dados (JSON)</button>
+    <label class="importar">Importar dados<input id="inputImportar" type="file" accept="application/json" hidden></label>
+  </div>
+</section>
+</main>
+
+<nav class="menu" aria-label="Máquinas do Zero">
+  <button data-tela="titulo" class="ativo">✍️<span>Título</span></button>
+  <button data-tela="editor">🎬<span>Editor</span></button>
+  <button data-tela="grade">🗓️<span>Grade</span></button>
+  <button data-tela="metas">🎯<span>Metas</span></button>
+  <button data-tela="ideias">💡<span>Ideias</span></button>
+  <button data-tela="checklist">✅<span>Live</span></button>
+</nav>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script src="app.js"></script>
+<script src="editor.js"></script>
+<script src="ditado.js"></script>
+</body>
+</html>
