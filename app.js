@@ -6,7 +6,8 @@
 
   var PADROES = {
     meucanal: {
-      perfil: { canal: "", arroba: "", assunto: "", cupom: "" },
+      perfil: { canal: "", arroba: "", assunto: "", cupom: "", live: "", links: "" },
+      contas: { youtube: "", twitch: "", tiktok: "" }, ultimaConferencia: null,
       grade: [], ideias: [], salvos: [], checklist: {}, metas: []
     }
   };
@@ -83,6 +84,8 @@
     $("pArroba").value = estado.perfil.arroba || "";
     $("pAssunto").value = estado.perfil.assunto || "";
     $("pCupom").value = estado.perfil.cupom || "";
+    $("pLive").value = estado.perfil.live || "";
+    $("pLinks").value = estado.perfil.links || "";
     var nome = estado.perfil.canal || "criador";
     falar("E aí, " + nome + "! Sem IA, sem token. Eu monto, tu aprova.");
   }
@@ -98,7 +101,8 @@
   $("salvarPerfil").addEventListener("click", function () {
     estado.perfil = {
       canal: $("pCanal").value.trim(), arroba: $("pArroba").value.trim(),
-      assunto: $("pAssunto").value.trim(), cupom: $("pCupom").value.trim()
+      assunto: $("pAssunto").value.trim(), cupom: $("pCupom").value.trim(),
+      live: $("pLive").value.trim(), links: $("pLinks").value.trim()
     };
     salvar(); desenharPerfil(); toast("Perfil salvo!");
   });
@@ -122,11 +126,20 @@
     ];
     var arroba = estado.perfil.arroba || "o perfil";
     var assunto = estado.perfil.assunto || "games";
+    // Legenda COMPLETA sempre (regra aprendida em 15/12/2026, nada de
+    // "legendinha xoxa"): chamada de seguir, título, aviso da live com
+    // horário, links dos canais, cupom e hashtags. Live/links vêm do perfil.
     var legenda =
       "🕵️ Segue o " + arroba + " pra descobrir os segredos de " + assunto + "! 👇\n" +
       maiusc + "?! 😱" + (resumo ? " " + resumo.trim() : "") +
-      "\nE aí, tu acredita? Comenta aí! 🎮\n" + hashtags(tema);
+      "\nE aí, tu acredita? Comenta aí! 🎮";
+    if (estado.perfil.live) {
+      legenda += "\n🔴 Live todo dia às " + estado.perfil.live +
+        (estado.perfil.canal ? " — " + estado.perfil.canal : "") + " 🔥";
+    }
+    if (estado.perfil.links) legenda += "\n" + estado.perfil.links;
     if (estado.perfil.cupom) legenda += "\nCupom: " + estado.perfil.cupom;
+    legenda += "\n" + hashtags(tema);
     return { titulos: titulos, legenda: legenda };
   }
   $("gerarTitulo").addEventListener("click", function () {
@@ -143,7 +156,9 @@
       return '<div class="resultado"><small>Título ' + (i + 1) + '</small>\n' + esc(t) +
         '\n<button data-copiar="' + esc(t) + '">Copiar título</button></div>';
     }).join("");
-    html += '<div class="resultado"><small>Legenda (chamada de seguir na 1ª linha)</small>\n' + esc(r.legenda) +
+    var faltaPerfil = (!estado.perfil.live || !estado.perfil.links)
+      ? '<p class="dica">⚠️ Pra legenda sair completa, preenche "Horário da live" e "Links dos canais" no perfil lá em cima e salva.</p>' : "";
+    html += faltaPerfil + '<div class="resultado"><small>Legenda completa (seguir, live, links, hashtags)</small>\n' + esc(r.legenda) +
       '\n<button id="copiarLegenda">Copiar legenda</button>' +
       '<button id="salvarCriacao">Salvar nos textos</button></div>';
     $("resultadoTitulo").innerHTML = html;
@@ -218,6 +233,137 @@
     if (!nome) { toast("Dá um nome pra meta 😉"); return; }
     estado.metas.push({ nome: nome, atual: Number($("mAtual").value) || 0, objetivo: Number($("mObjetivo").value) || 1 });
     $("mNome").value = ""; salvar(); desenharMetas();
+  });
+
+  // ---------- Conferir números públicos (sem login, sem chave) ----------
+  function desenharContas() {
+    if (!estado.contas) estado.contas = { youtube: "", twitch: "", tiktok: "" };
+    $("cYoutube").value = estado.contas.youtube || estado.perfil.arroba || "";
+    $("cTwitch").value = estado.contas.twitch || "";
+    $("cTiktok").value = estado.contas.tiktok || estado.perfil.arroba || "";
+    if (estado.ultimaConferencia) {
+      $("resultadoConferencia").innerHTML =
+        "<div class='resultado'><small>Última conferência: " + esc(estado.ultimaConferencia.quando) + "</small>\n" +
+        estado.ultimaConferencia.linhas.map(esc).join("\n") + "</div>";
+    }
+  }
+  function limparHandle(v) {
+    return String(v || "").trim().replace(/^https?:\/\/[^/]+\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
+  }
+  function buscarTexto(url, ms) {
+    var ctrl = ("AbortController" in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms || 15000) : null;
+    return fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }).catch(function (e) { if (timer) clearTimeout(timer); throw e; });
+  }
+  // Proxies públicos gratuitos (só URLs públicas, sem senha/token).
+  function viaProxies(url) {
+    var proxies = [
+      "https://api.allorigins.win/raw?url=" + encodeURIComponent(url),
+      "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(url),
+      "https://corsproxy.io/?url=" + encodeURIComponent(url)
+    ];
+    var i = 0;
+    function tentar() {
+      if (i >= proxies.length) return Promise.reject(new Error("fontes públicas não responderam"));
+      return buscarTexto(proxies[i++], 15000).then(function (t) {
+        if (!t || t.length < 20) throw new Error("resposta vazia");
+        return t;
+      }).catch(function () { return tentar(); });
+    }
+    return tentar();
+  }
+  function numeroPublico(texto) {
+    // "520", "1,2 mil", "1.2K", "3,4 mi", "2M" -> número
+    var m = String(texto).replace(/\s/g, "").match(/([\d.,]+)(mil|mi|k|m)?/i);
+    if (!m) return null;
+    var n = parseFloat(m[1].replace(/\.(?=\d{3}\b)/g, "").replace(",", "."));
+    if (isNaN(n)) return null;
+    var suf = (m[2] || "").toLowerCase();
+    if (suf === "mil" || suf === "k") n *= 1000;
+    if (suf === "mi" || suf === "m") n *= 1000000;
+    return Math.round(n);
+  }
+  function conferirYoutube(valor) {
+    var v = String(valor || "").trim();
+    if (!v) return Promise.reject(new Error("preenche o @ ou ID do YouTube"));
+    var url = /^UC[\w-]{20,}$/.test(v)
+      ? "https://www.youtube.com/channel/" + v
+      : "https://www.youtube.com/@" + limparHandle(v);
+    return viaProxies(url).then(function (html) {
+      var m = html.match(/"subscriberCountText":\{"simpleText":"([^"]+)"/) ||
+              html.match(/([\d.,]+\s*(?:mil|mi|K|M)?)\s*(?:inscritos|subscribers)/i);
+      var n = m ? numeroPublico(m[1]) : null;
+      if (n == null) throw new Error("não achei os inscritos na página pública");
+      return n;
+    });
+  }
+  function conferirTwitch(valor) {
+    var canal = limparHandle(valor).toLowerCase();
+    if (!canal) return Promise.reject(new Error("preenche o canal da Twitch"));
+    var url = "https://decapi.me/twitch/followcount/" + encodeURIComponent(canal);
+    return buscarTexto(url, 12000).catch(function () { return viaProxies(url); }).then(function (t) {
+      var n = parseInt(String(t).replace(/[^\d]/g, ""), 10);
+      if (isNaN(n)) throw new Error("resposta inesperada da fonte pública");
+      return n;
+    });
+  }
+  function conferirTiktok(valor) {
+    var handle = limparHandle(valor);
+    if (!handle) return Promise.reject(new Error("preenche o @ do TikTok"));
+    return viaProxies("https://www.tiktok.com/@" + encodeURIComponent(handle)).then(function (html) {
+      var m = html.match(/"followerCount":(\d+)/);
+      if (!m) throw new Error("TikTok não mostrou os seguidores (pode ter pedido verificação)");
+      return parseInt(m[1], 10);
+    });
+  }
+  function atualizarMeta(chave, rotulo, numero) {
+    var alvo = null;
+    estado.metas.forEach(function (m) {
+      var nome = m.nome.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      if (!alvo && nome.indexOf(chave) >= 0) alvo = m;
+    });
+    if (!alvo) { alvo = { nome: rotulo, atual: 0, objetivo: 1000 }; estado.metas.push(alvo); }
+    // Trava de sanidade: salto absurdo não sobrescreve o número guardado.
+    if (alvo.atual >= 100 && (numero < alvo.atual * 0.5 || numero > alvo.atual * 3 + 1000)) {
+      return "⚠️ " + rotulo + ": veio " + numero + ", muito diferente dos " + alvo.atual +
+        " guardados — não atualizei, confere o @/canal.";
+    }
+    alvo.atual = numero;
+    return "✅ " + rotulo + ": " + numero;
+  }
+  $("conferirNumeros").addEventListener("click", function () {
+    estado.contas = {
+      youtube: $("cYoutube").value.trim(),
+      twitch: $("cTwitch").value.trim(),
+      tiktok: $("cTiktok").value.trim()
+    };
+    salvar();
+    var btn = $("conferirNumeros");
+    btn.disabled = true; btn.textContent = "🔎 Conferindo...";
+    $("resultadoConferencia").innerHTML = "<p class='dica'>Buscando nas páginas públicas, sem login...</p>";
+    var tarefas = [
+      { chave: "youtube", rotulo: "YouTube inscritos", fn: function () { return conferirYoutube(estado.contas.youtube); } },
+      { chave: "twitch", rotulo: "Twitch seguidores", fn: function () { return conferirTwitch(estado.contas.twitch); } },
+      { chave: "tiktok", rotulo: "TikTok seguidores", fn: function () { return conferirTiktok(estado.contas.tiktok); } }
+    ];
+    Promise.all(tarefas.map(function (t) {
+      return t.fn().then(function (n) { return atualizarMeta(t.chave, t.rotulo, n); })
+        .catch(function (e) { return "❌ " + t.rotulo + ": " + (e && e.message ? e.message : "falhou agora, tenta de novo"); });
+    })).then(function (linhas) {
+      linhas.push("📸 Instagram e Facebook: manual, por print (pedem login).");
+      var quando = new Date().toLocaleString("pt-BR");
+      estado.ultimaConferencia = { quando: quando, linhas: linhas };
+      salvar(); desenharMetas();
+      $("resultadoConferencia").innerHTML =
+        "<div class='resultado'><small>Conferido em " + esc(quando) + "</small>\n" +
+        linhas.map(esc).join("\n") + "</div>";
+      btn.disabled = false; btn.textContent = "🔎 Conferir números agora";
+      falar("Números conferidos e metas atualizadas!");
+    });
   });
 
   // ---------- Ideias e salvos ----------
@@ -333,7 +479,7 @@
   }
 
   function desenharTudo() {
-    desenharPerfil(); desenharGrade(); desenharMetas();
+    desenharPerfil(); desenharGrade(); desenharMetas(); desenharContas();
     desenharIdeias(); desenharSalvos(); desenharChecklist();
     if (window.ZeroSync && ZeroSync.configurado()) $("syncStatus").textContent = "Sincronização ligada ☁️";
   }

@@ -68,6 +68,20 @@
         .replace(/\s+e\s+(edita|editar)$/i, "").trim();
       return { tipo: "chamada", valor: textoChamada, editarDepois: editarDepois };
     }
+    var corte = t.match(/^(corta|corte|recorta|recorte)\b.*?(\d+|zero|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta)\b.*?\b(ate|a)\b.*?(\d+|zero|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta)\b/);
+    if (corte) {
+      return {
+        tipo: "corte",
+        valor: { inicio: lerSegundos(corte[2]), fim: lerSegundos(corte[4]) },
+        editarDepois: editarDepois
+      };
+    }
+    var livre = t.match(/^(texto|titulo|legenda|escreve|coloca|poe)\b[:\s]+(.+)$/);
+    if (livre) {
+      var textoLivre = original.replace(/^(texto|título|titulo|legenda|escreve|coloca|põe|poe)[:\s]+/i, "")
+        .replace(/\s+e\s+(edita|editar)$/i, "").trim();
+      return { tipo: "gancho", valor: textoLivre, editarDepois: editarDepois };
+    }
     if (/^(comeca|comece|inicio|inicia|iniciar)\b/.test(t)) {
       var ini = lerSegundos(t);
       if (ini !== null) return { tipo: "inicio", valor: ini, editarDepois: editarDepois };
@@ -76,7 +90,9 @@
       var fim = lerSegundos(t);
       if (fim !== null) return { tipo: "fim", valor: fim, editarDepois: editarDepois };
     }
-    return { tipo: "desconhecido", valor: original, editarDepois: false };
+    // Vocabulário aberto: qualquer fala que não seja comando vira texto
+    // do gancho, do jeito que a pessoa falou.
+    return { tipo: "gancho", valor: original, editarDepois: editarDepois };
   }
 
   if (typeof module !== "undefined" && module.exports) {
@@ -117,6 +133,7 @@
 
   function parar() {
     if (!ouvindo) return;
+    ouvindo.manual = true;
     try { ouvindo.rec.stop(); } catch (e) { /* já parou */ }
   }
   function encerrar() {
@@ -151,13 +168,15 @@
       $("edFim").value = cmd.valor;
       $("edFim").dispatchEvent(new Event("input", { bubbles: true }));
       toast("✂️ Termina em " + cmd.valor + "s");
+    } else if (cmd.tipo === "corte") {
+      $("edInicio").value = cmd.valor.inicio;
+      $("edFim").value = cmd.valor.fim;
+      $("edInicio").dispatchEvent(new Event("input", { bubbles: true }));
+      $("edFim").dispatchEvent(new Event("input", { bubbles: true }));
+      toast("✂️ Corte de " + cmd.valor.inicio + "s até " + cmd.valor.fim + "s");
     } else if (cmd.tipo === "editar") {
       toast("🎬 Editando...");
       $("edEditar").click();
-      return;
-    } else {
-      toast("Não entendi 😬 Tenta: “gancho ...”, “começa em 10 segundos”, “edita”");
-      falar("Fala assim: gancho, chamada, começa em X segundos, termina em X, ou edita.");
       return;
     }
     if (cmd.editarDepois) $("edEditar").click();
@@ -172,8 +191,8 @@
       var rec = new Reconhecimento();
       rec.lang = "pt-BR";
       rec.interimResults = true;
-      rec.continuous = false;
-      rec.maxAlternatives = 1;
+      rec.continuous = true;
+      rec.maxAlternatives = 3;
 
       var modo = botao.getAttribute("data-ditado"); // id do campo ou "comando-editor"
       var textoFinal = "";
@@ -183,13 +202,17 @@
         botao.classList.add("ouvindo");
         botao.textContent = "🔴 Ouvindo... toca pra parar";
         falar(modo === "comando-editor"
-          ? "Pode falar: gancho, chamada, começa em..., termina em..., edita."
-          : "Pode falar que eu escrevo.");
+          ? "Pode falar livre: o texto vai pro gancho. Comandos: chamada, corta de X até Y, edita."
+          : "Pode falar livre que eu escrevo. Toca de novo pra parar.");
       };
       rec.onresult = function (ev) {
+        var parcial = "";
         for (var i = ev.resultIndex; i < ev.results.length; i++) {
-          if (ev.results[i].isFinal) textoFinal += ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) textoFinal += ev.results[i][0].transcript + " ";
+          else parcial += ev.results[i][0].transcript;
         }
+        var ouvindoAgora = (textoFinal + parcial).trim();
+        if (ouvindoAgora) falar("🎤 " + ouvindoAgora);
       };
       rec.onerror = function (ev) {
         if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {

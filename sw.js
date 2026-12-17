@@ -1,6 +1,6 @@
 // Service worker do Agente Zero: cache do app para abrir offline.
-// Suba a versão (zero-v8, v5...) quando mudar os arquivos.
-var CACHE = "zero-v8";
+// Suba a versão (zero-v11, v5...) quando mudar os arquivos.
+var CACHE = "zero-v11";
 var ARQUIVOS = [
   "./",
   "./index.html",

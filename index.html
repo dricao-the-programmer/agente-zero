@@ -38,6 +38,8 @@
     <label>@ do perfil<input id="pArroba" placeholder="Ex.: @teuperfil"></label>
     <label>Assunto<input id="pAssunto" placeholder="Ex.: games, beleza, loja..."></label>
     <label>Cupom / link (opcional)<input id="pCupom" placeholder="Ex.: TEUCUPOM10"></label>
+    <label>Horário da live (pra legenda)<input id="pLive" placeholder="Ex.: 21h"></label>
+    <label>Links dos canais (pra legenda)<input id="pLinks" placeholder="Ex.: twitch.tv/teucanal | youtube.com/@teucanal"></label>
   </div>
   <button id="salvarPerfil" class="primario">Salvar perfil</button>
 </section>
@@ -108,6 +110,14 @@
 <section id="tela-metas" class="tela">
   <div class="card">
     <h2>🎯 Metas</h2>
+    <p class="dica">O Zero confere os números públicos de YouTube, Twitch e TikTok sem login e sem chave. Instagram e Facebook são manuais, por print.</p>
+    <div class="grid2">
+      <label>YouTube (@ ou ID do canal)<input id="cYoutube" placeholder="Ex.: @teucanal"></label>
+      <label>Twitch (nome do canal)<input id="cTwitch" placeholder="Ex.: teucanal"></label>
+      <label>TikTok (@)<input id="cTiktok" placeholder="Ex.: @teuperfil"></label>
+    </div>
+    <button id="conferirNumeros" class="primario grande">🔎 Conferir números agora</button>
+    <div id="resultadoConferencia"></div>
     <div id="listaMetas"></div>
     <div class="grid2">
       <label>Meta<input id="mNome" placeholder="Ex.: YouTube inscritos"></label>
