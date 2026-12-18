@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12141f">
+<meta name="description" content="Agente Zero Pro: editor de vídeo de computador, sem IA e sem token. O vídeo não sai do aparelho. Nunca posta sozinho.">
+<title>Agente Zero Pro — Editor</title>
+<link rel="icon" href="../icons/icon-192.png" type="image/png">
+<link rel="stylesheet" href="pro.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <h1>🤖 Agente Zero <span class="pro">PRO</span></h1>
+    <p>Editor de computador · sem IA, sem token · o vídeo <strong>não sai deste aparelho</strong> · nunca posta sozinho</p>
+  </div>
+  <a class="voltar" href="../">← Zero leve (celular)</a>
+</header>
+
+<main class="grade">
+  <!-- Coluna do preview -->
+  <section class="card preview">
+    <div id="drop" class="drop">
+      <p><strong>Arrasta o vídeo pra cá</strong> ou</p>
+      <label class="botao primario">📁 Importar vídeo<input id="arquivo" type="file" accept="video/*" hidden></label>
+      <p class="dica">Na 1ª exportação o motor baixa ~30 MB (só uma vez). Usa Wi-Fi.</p>
+    </div>
+    <video id="preview" controls playsinline hidden></video>
+    <p class="dica" id="info">Nenhum vídeo ainda.</p>
+
+    <div class="linha-tempo" id="linhaTempo" hidden>
+      <div class="regua"><i id="selecao"></i><b id="agulha"></b></div>
+      <div class="tempos"><span id="tAtual">0:00</span><span id="tCorte">corte 0:00</span><span id="tTotal">0:00</span></div>
+      <label>Início <input id="iniRange" type="range" min="0" max="100" step="0.1" value="0"></label>
+      <label>Fim <input id="fimRange" type="range" min="0" max="100" step="0.1" value="100"></label>
+      <div class="botoes">
+        <button type="button" id="marcarIni">⏮ Marcar início aqui <kbd>I</kbd></button>
+        <button type="button" id="marcarFim">Marcar fim aqui ⏭ <kbd>O</kbd></button>
+        <button type="button" id="verTrecho">▶ Ver só o trecho</button>
+      </div>
+      <div class="grid2">
+        <label>Início (segundos)<input id="ini" type="number" min="0" step="0.1" value="0"></label>
+        <label>Fim (segundos)<input id="fim" type="number" min="0" step="0.1" value="45"></label>
+      </div>
+      <p class="dica">Atalhos: <kbd>Espaço</kbd> play/pausa · <kbd>←</kbd><kbd>→</kbd> volta/avança 1s · <kbd>I</kbd>/<kbd>O</kbd> marca início/fim.</p>
+    </div>
+  </section>
+
+  <!-- Coluna de controles -->
+  <section class="card controles">
+    <h2>🎨 Modelo pronto</h2>
+    <div class="modelos">
+      <button type="button" data-modelo="curiosidade">🔍 Curiosidade</button>
+      <button type="button" data-modelo="gol">⚽ Gol / Modo Carreira</button>
+      <button type="button" data-modelo="lojinha">🛍️ Lojinha</button>
+    </div>
+    <p class="dica" id="modeloInfo">Modelo ajusta formato, estilo de legenda e textos sugeridos. Tu muda o que quiser depois.</p>
+
+    <h2>✂️ Formato e enquadramento</h2>
+    <label>Exportar para
+      <select id="preset">
+        <option value="vertical">Shorts / Reels / TikTok / Kwai — 9:16 (720×1280)</option>
+        <option value="horizontal">YouTube — 16:9 (1280×720)</option>
+        <option value="quadrado">Feed quadrado — 1:1 (1080×1080)</option>
+      </select>
+    </label>
+    <label>Estilo
+      <select id="estilo">
+        <option value="espelho">Fundo espelho/desfocado (vídeo inteiro na frente)</option>
+        <option value="preenchido">Preenchendo a tela (corta as laterais)</option>
+        <option value="original">Manter formato original (só cortar)</option>
+      </select>
+    </label>
+    <label>Zoom no vídeo <span id="zoomValor">1,0×</span>
+      <input id="zoom" type="range" min="1" max="2" step="0.05" value="1">
+    </label>
+    <p class="dica">Zoom aproxima o centro da imagem. Bom pra destacar o lance; exagero perde qualidade.</p>
+
+    <h2>🔤 Textos</h2>
+    <label>Gancho — frase forte dos primeiros segundos<input id="gancho" placeholder="Ex.: ELE DESCEU O MORRO DE VIATURA?!"></label>
+    <label>Chamada final — seguir/inscrever/comprar<input id="cta" placeholder="Ex.: Segue @teucanal!"></label>
+    <label>Estilo da legenda
+      <select id="legendaEstilo">
+        <option value="classica">Clássica — branco com caixa escura</option>
+        <option value="amarela">Amarela — texto amarelo com contorno</option>
+        <option value="minimalista">Minimalista — menor, sem caixa</option>
+      </select>
+    </label>
+
+    <h2>🔊 Áudio</h2>
+    <label>Volume do vídeo <span id="volValor">100%</span>
+      <input id="volume" type="range" min="0" max="1.5" step="0.05" value="1">
+    </label>
+    <label>Música de fundo (opcional)<input id="musica" type="file" accept="audio/*"></label>
+    <label>Volume da música <span id="musValor">25%</span>
+      <input id="musVolume" type="range" min="0" max="1" step="0.05" value="0.25">
+    </label>
+    <label class="check"><input id="ducking" type="checkbox" checked> Abaixar a música quando tiver voz no vídeo (ducking)</label>
+    <p class="dica">Usa música livre de direitos ou tua. O Zero não baixa música da internet.</p>
+
+    <h2>🖼️ Capa do vídeo</h2>
+    <div class="botoes">
+      <button type="button" id="capa">📸 Gerar capa do frame atual</button>
+    </div>
+    <p class="dica">Pausa no melhor momento, gera a capa com o gancho escrito e baixa em PNG.</p>
+    <div id="capaResultado"></div>
+
+    <ul id="dicas" class="dicas"></ul>
+
+    <button type="button" id="exportar" class="primario grande">Zero, exporta aí 🎬</button>
+    <div id="progressoWrap" hidden>
+      <div class="barra"><i id="progresso"></i></div>
+      <p class="dica" id="status"></p>
+    </div>
+    <div id="resultado"></div>
+  </section>
+</main>
+
+<section class="card estado">
+  <div>
+    <h2>✅ Já funciona neste protótipo</h2>
+    <ul>
+      <li>Importar vídeo (arrastar ou escolher) com preview grande</li>
+      <li>Linha do tempo com início/fim, marcar no ponto atual e ver só o trecho</li>
+      <li>Modelos: curiosidade, gol/Modo Carreira e lojinha</li>
+      <li>Presets 9:16, 16:9 e 1:1 · fundo espelho, preenchido ou original</li>
+      <li>Zoom no centro · gancho e chamada com 3 estilos de legenda</li>
+      <li>Volume do vídeo, música de fundo com ducking simples</li>
+      <li>Capa/thumbnail a partir de um frame · atalhos de teclado</li>
+      <li>Exportar MP4 no aparelho e baixar (compartilhar onde o navegador deixar)</li>
+    </ul>
+  </div>
+  <div>
+    <h2>🚧 Próxima etapa (ainda NÃO funciona)</h2>
+    <ul>
+      <li>Legenda automática palavra por palavra</li>
+      <li>Corte de silêncio automático</li>
+      <li>Zoom seguindo a ação (hoje é só no centro)</li>
+      <li>Transições e efeitos entre trechos</li>
+      <li>Vários trechos/clipes na mesma linha do tempo</li>
+      <li>Trava de assinante e login (vem com a venda)</li>
+    </ul>
+  </div>
+</section>
+
+<footer class="rodape">
+  <p>Regra 6 do Zero: nunca postar nem mandar mensagem sem aprovação. Exportou, confere e posta tu mesmo.</p>
+</footer>
+<div id="toast" role="status"></div>
+<script src="pro.js"></script>
+</body>
+</html>
