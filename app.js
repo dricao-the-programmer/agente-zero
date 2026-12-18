@@ -458,7 +458,8 @@
     grade: "Grade da semana: o que sai em cada horário.",
     metas: "Metas: confiro os números públicos pra ti.",
     ideias: "Caixinha de ideias: joga aqui antes de esquecer.",
-    checklist: "Checklist pré-live: confere antes de abrir."
+    checklist: "Checklist pré-live: confere antes de abrir.",
+    sugestoes: "Caixa de sugestões: conta o que dá pra melhorar em mim."
   };
   document.querySelectorAll(".menu button").forEach(function (b) {
     b.addEventListener("click", function () {

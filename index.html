@@ -252,6 +252,27 @@
     <label class="importar">Importar dados<input id="inputImportar" type="file" accept="application/json" hidden></label>
   </div>
 </section>
+<section id="tela-sugestoes" class="tela">
+  <div class="card">
+    <h2>💡 Sugerir melhoria</h2>
+    <p class="dica">Teve uma ideia pra deixar o Zero melhor, ou achou um problema? Conta aqui que a gente lê. <strong>Não precisa de conta nem senha.</strong></p>
+    <label>Teu nome ou @ (opcional)<input id="sgNome" placeholder="Ex.: @teuperfil"></label>
+    <label>Tipo
+      <select id="sgTipo">
+        <option value="ideia">💡 Ideia de melhoria</option>
+        <option value="problema">🐛 Problema / erro</option>
+        <option value="outro">💬 Outro</option>
+      </select>
+    </label>
+    <label>Tua sugestão<textarea id="sgTexto" rows="5" placeholder="Ex.: Seria bom o Zero montar legenda pra Kwai com horário da live..."></textarea></label>
+    <button type="button" class="mic" data-ditado="sgTexto">🎤 Ditar a sugestão</button>
+    <button id="sgEnviar" class="primario grande">Enviar sugestão 📩</button>
+    <p class="dica">Ao apertar enviar, <strong>abre o app de e-mail do teu celular</strong> com a sugestão já escrita — é só apertar enviar lá. O Zero não manda nada sozinho.</p>
+    <button id="sgCopiar">Copiar sugestão (se não tiver app de e-mail)</button>
+    <p class="dica" id="sgAviso" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
 </main>
 
 <nav class="menu" aria-label="Máquinas do Zero">
@@ -264,6 +285,7 @@
   <button data-tela="metas">🎯<span>Metas</span></button>
   <button data-tela="ideias">💡<span>Ideias</span></button>
   <button data-tela="checklist">✅<span>Live</span></button>
+  <button data-tela="sugestoes">📩<span>Sugerir</span></button>
 </nav>
 
 <div id="toast" role="status" aria-live="polite"></div>
@@ -275,5 +297,6 @@
 <script src="criador.js"></script>
 <script src="vendedor.js"></script>
 <script src="lojinha.js"></script>
+<script src="sugestoes.js"></script>
 </body>
 </html>

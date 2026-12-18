@@ -1,5 +1,33 @@
-Agente Zero Pro (protótipo de computador) — como subir no GitHub
-1. No repositório agente-zero, cria a pasta "pro" (se ainda não existir).
-2. Sobe dentro dela: index.html, pro.css e pro.js (apaga o .txt do pro.js.txt).
-3. Endereço depois de subir: https://dricao-the-programmer.github.io/agente-zero/pro/
-A versão leve do celular não muda nada.
+# Caixa de sugestões do Zero — como subir no GitHub
+
+Novidade: aba nova **📩 Sugerir** no menu do Zero. A pessoa escreve a
+sugestão (nome/@ opcional, tipo ideia/problema/outro, texto), aperta
+"Enviar sugestão" e abre o app de e-mail dela com tudo pronto para
+adrianopr385@gmail.com — é só ela apertar enviar lá. Sem conta, sem
+senha, e o Zero não manda nada sozinho. Tem também botão de copiar,
+pra quem não tem app de e-mail no celular.
+
+## Arquivos deste pacote (5)
+
+- `index.html` — sobe assim mesmo
+- `styles.css` — sobe assim mesmo
+- `app.js.txt` — tira o `.txt` → vira `app.js`
+- `sugestoes.js.txt` — tira o `.txt` → vira `sugestoes.js` (arquivo NOVO)
+- `sw.js.txt` — tira o `.txt` → vira `sw.js`
+
+## Passo a passo
+
+1. Abre o repositório `agente-zero` no GitHub.
+2. Sobe os 5 arquivos na raiz do repositório (onde já ficam o
+   `index.html` e os outros), substituindo os antigos. O
+   `sugestoes.js` é novo, entra junto.
+3. Lembra de tirar o `.txt` dos três arquivos `.js.txt` antes de subir.
+4. Espera 1–2 minutos e abre dricao-the-programmer.github.io/agente-zero
+5. Confere se apareceu a aba **📩 Sugerir** no menu de baixo (agora são
+   10 abas). Se não aparecer, fecha e abre o app de novo — o cache novo
+   é o zero-v16.
+
+## Teste rápido depois de subir
+
+Escreve uma sugestão de teste, aperta "Enviar sugestão" e vê se abre
+teu app de e-mail com o texto pronto para adrianopr385@gmail.com.
