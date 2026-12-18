@@ -44,13 +44,13 @@
       "Bastidor: chegou reposição de {produto}, abrindo a caixa",
       "Comparando {produto} com o modelo comum, lado a lado",
       "Pergunta da semana sobre {produto}, respondida em 30s",
-      "Oferta relâmpago de {produto} só hoje, com horário pra acabar",
-      "Combo: {produto} + item que combina, preço fechado",
+      "Oferta relâmpago de {produto} por {preco} só hoje, com horário pra acabar",
+      "Combo: {produto} + item que combina, preço fechado a partir de {preco}",
       "Tour rápido pela loja terminando em {produto}"
     ];
     var ideias = girar(moldesIdeias, semente, 5).map(function (m, i) {
-      return (i + 1) + ". " + m.replace("{produto}", produto);
-    }).join("\n");
+      return (i + 1) + ". " + m.split("{produto}").join(produto).split("{preco}").join(precoTxt);
+    }).join("\n") + "\n💰 Preço pra falar no vídeo e fixar no comentário: " + precoTxt + " (" + produto + ").";
 
     var legendas = [
       "LEGENDA 1 — direta:",
@@ -64,13 +64,13 @@
     ].join("\n");
 
     var tiposDia = [
-      "Produto da semana: " + produto,
-      "Bastidor da loja",
-      "Depoimento de cliente",
-      "Dica de uso do produto",
-      "Oferta/combo do fim de semana",
-      "Perguntas e respostas nos stories",
-      "Repost do post que mais vendeu"
+      "Produto da semana: " + produto + " por " + precoTxt,
+      "Bastidor da loja mostrando " + produto,
+      "Depoimento de cliente que comprou " + produto,
+      "Dica de uso: 3 jeitos de usar " + produto,
+      "Oferta/combo do fim de semana: " + produto + " por " + precoTxt,
+      "Perguntas e respostas nos stories sobre " + produto + " (" + precoTxt + ")",
+      "Repost do post de " + produto + " que mais vendeu"
     ];
     var hoje = entrada.hoje ? new Date(entrada.hoje) : new Date();
     var calendario = [];

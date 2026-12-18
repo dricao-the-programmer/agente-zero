@@ -449,12 +449,24 @@
   });
 
   // ---------- Navegação ----------
+  var FALAS_TELA = {
+    titulo: "Título e legenda: me dá o tema que eu monto.",
+    editor: "Editor: escolhe o vídeo que eu corto aqui no aparelho.",
+    criador: "Pacote criador: ideias, roteiro e calendário sem IA.",
+    vendedor: "Pacote vendedor: mensagem pronta, tu aprova e manda.",
+    lojinha: "Pacote lojinha: post, legenda e calendário da tua loja.",
+    grade: "Grade da semana: o que sai em cada horário.",
+    metas: "Metas: confiro os números públicos pra ti.",
+    ideias: "Caixinha de ideias: joga aqui antes de esquecer.",
+    checklist: "Checklist pré-live: confere antes de abrir."
+  };
   document.querySelectorAll(".menu button").forEach(function (b) {
     b.addEventListener("click", function () {
       document.querySelectorAll(".menu button").forEach(function (x) { x.classList.toggle("ativo", x === b); });
       document.querySelectorAll(".tela").forEach(function (t) {
         t.classList.toggle("ativa", t.id === "tela-" + b.dataset.tela);
       });
+      if (FALAS_TELA[b.dataset.tela]) falar(FALAS_TELA[b.dataset.tela]);
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
   });
