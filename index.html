@@ -95,7 +95,16 @@
 <section id="tela-criador" class="tela">
   <div class="card">
     <h2>🚀 Pacote criador</h2>
-    <p class="dica">Ideias, roteiro de 30s, descrição, tags, calendário, abertura de live e checklist. Tudo por máquina, sem IA e sem token.</p>
+    <p class="dica">Ideias, roteiro de 30s, descrição, tags, calendário, abertura de live e checklist. Escolhe o nicho pronto que o Zero troca os templates pelo teu mundo. Tudo por máquina, sem IA e sem token.</p>
+    <label>Nicho pronto
+      <select id="crNicho">
+        <option value="auto">Automático pelo tema</option>
+        <option value="gta">GTA (curiosidades e easter eggs)</option>
+        <option value="carreira">EA FC / Modo Carreira (gols e transferências)</option>
+        <option value="games">Games em geral</option>
+        <option value="lojinha">Lojinha (produto e oferta)</option>
+      </select>
+    </label>
     <label>Tema / nicho<input id="crTema" placeholder="Ex.: GTA 6, Modo Carreira, loja de roupas"></label>
     <button type="button" class="mic" data-ditado="crTema">🎤 Ditar o tema</button>
     <div class="grid2">
