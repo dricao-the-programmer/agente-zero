@@ -78,7 +78,7 @@
     <label>Gancho — frase forte dos primeiros segundos<input id="edGancho" placeholder="Ex.: ELE DESCEU O MORRO DE VIATURA?!"></label>
     <label>Chamada final — seguir/inscrever<input id="edCta" placeholder="Ex.: Segue @game_jogosofc!"></label>
     <button type="button" class="mic grande" data-ditado="comando-editor">🎤 Falar com o editor</button>
-    <p class="dica">Comandos de voz: <strong>“gancho ...”</strong>, <strong>“chamada ...”</strong>, <strong>“começa em 10 segundos”</strong>, <strong>“termina em 45”</strong> e <strong>“edita”</strong>.</p>
+    <p class="dica">Fala livre vira texto do gancho. Comandos: <strong>“chamada ...”</strong>, <strong>“corta de 10 até 40”</strong> e <strong>“edita”</strong>.</p>
     <div class="resultado">
       <small>Dicas do Zero</small>
       <ul id="edDicas" class="dicas-editor"></ul>
@@ -89,6 +89,84 @@
       <p class="dica" id="edStatus"></p>
     </div>
     <div id="edResultado"></div>
+  </div>
+</section>
+
+<section id="tela-criador" class="tela">
+  <div class="card">
+    <h2>🚀 Pacote criador</h2>
+    <p class="dica">Ideias, roteiro de 30s, descrição, tags, calendário, abertura de live e checklist. Tudo por máquina, sem IA e sem token.</p>
+    <label>Tema / nicho<input id="crTema" placeholder="Ex.: GTA 6, Modo Carreira, loja de roupas"></label>
+    <button type="button" class="mic" data-ditado="crTema">🎤 Ditar o tema</button>
+    <div class="grid2">
+      <label>Objetivo
+        <select id="crObjetivo">
+          <option value="inscritos">Ganhar inscritos/seguidores</option>
+          <option value="views">Mais views</option>
+          <option value="comentarios">Mais comentários</option>
+          <option value="vendas">Vender produto/link</option>
+        </select>
+      </label>
+      <label>Formato
+        <select id="crFormato">
+          <option value="curiosidade">Curiosidade narrada</option>
+          <option value="corte">Corte de live</option>
+          <option value="tutorial">Tutorial rápido</option>
+          <option value="desafio">Desafio</option>
+        </select>
+      </label>
+      <label>Calendário de quantos dias?
+        <select id="crDias">
+          <option value="7">7 dias</option>
+          <option value="14">14 dias</option>
+          <option value="30">30 dias</option>
+        </select>
+      </label>
+    </div>
+    <button id="gerarCriador" class="primario grande">Zero, monta o pacote 🚀</button>
+    <div id="resultadoCriador"></div>
+  </div>
+</section>
+
+<section id="tela-vendedor" class="tela">
+  <div class="card">
+    <h2>💼 Pacote vendedor</h2>
+    <p class="dica">Mensagens de venda, objeções, follow-up, conta da meta e lista de clientes. O Zero monta, tu aprova e manda — ele nunca manda sozinho.</p>
+    <label>O que tu vende (produto/serviço)<input id="vdProduto" placeholder="Ex.: pacote de cortes pra criadores"></label>
+    <button type="button" class="mic" data-ditado="vdProduto">🎤 Ditar o que vende</button>
+    <div class="grid2">
+      <label>Pra quem<input id="vdPublico" placeholder="Ex.: streamers pequenos"></label>
+      <label>Benefício principal<input id="vdBeneficio" placeholder="Ex.: postar todo dia sem editar"></label>
+      <label>Preço (R$)<input id="vdPreco" type="number" min="0" step="0.01" placeholder="Ex.: 297"></label>
+      <label>Meta do mês (R$)<input id="vdMeta" type="number" min="0" step="1" value="500"></label>
+      <label>Taxa da plataforma (%)<input id="vdTaxa" type="number" min="0" max="90" step="0.01" placeholder="Ex.: 8.99"></label>
+    </div>
+    <label>Clientes (um por linha: nome - prazo - status)<textarea id="vdClientes" rows="3" placeholder="Ex.: Maria - 20/12 - aguardando resposta"></textarea></label>
+    <button id="gerarVendedor" class="primario grande">Zero, monta o pacote 💼</button>
+    <div id="resultadoVendedor"></div>
+  </div>
+</section>
+
+<section id="tela-lojinha" class="tela">
+  <div class="card">
+    <h2>🛍️ Pacote lojinha</h2>
+    <p class="dica">Ideias de post, legendas de produto, calendário promocional e mensagens prontas. Sem vincular conta e sem postar sozinho.</p>
+    <label>Produto<input id="ljProduto" placeholder="Ex.: camiseta geek"></label>
+    <button type="button" class="mic" data-ditado="ljProduto">🎤 Ditar o produto</button>
+    <div class="grid2">
+      <label>Pra quem<input id="ljPublico" placeholder="Ex.: fãs de anime do bairro"></label>
+      <label>Benefício principal<input id="ljBeneficio" placeholder="Ex.: estampa que não racha"></label>
+      <label>Preço (R$)<input id="ljPreco" type="number" min="0" step="0.01" placeholder="Ex.: 89.90"></label>
+      <label>Calendário de quantos dias?
+        <select id="ljDias">
+          <option value="7">7 dias</option>
+          <option value="14">14 dias</option>
+          <option value="30">30 dias</option>
+        </select>
+      </label>
+    </div>
+    <button id="gerarLojinha" class="primario grande">Zero, monta o pacote 🛍️</button>
+    <div id="resultadoLojinha"></div>
   </div>
 </section>
 
@@ -170,6 +248,9 @@
 <nav class="menu" aria-label="Máquinas do Zero">
   <button data-tela="titulo" class="ativo">✍️<span>Título</span></button>
   <button data-tela="editor">🎬<span>Editor</span></button>
+  <button data-tela="criador">🚀<span>Criador</span></button>
+  <button data-tela="vendedor">💼<span>Vendedor</span></button>
+  <button data-tela="lojinha">🛍️<span>Lojinha</span></button>
   <button data-tela="grade">🗓️<span>Grade</span></button>
   <button data-tela="metas">🎯<span>Metas</span></button>
   <button data-tela="ideias">💡<span>Ideias</span></button>
@@ -182,5 +263,8 @@
 <script src="app.js"></script>
 <script src="editor.js"></script>
 <script src="ditado.js"></script>
+<script src="criador.js"></script>
+<script src="vendedor.js"></script>
+<script src="lojinha.js"></script>
 </body>
 </html>
